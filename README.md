@@ -65,7 +65,42 @@ npx skills add mariadb/skills/mariadb-mcp
 
 ## Installation
 
-### Cursor, Codex, Amp, Cline, Gemini CLI, Warp, and others
+### Recommended: `scripts/install.sh` (one-shot, no manual copy)
+
+The upstream `npx skills add` CLI currently installs only `SKILL.md` and drops the
+`references/` folder that the skill relies on. The bundled installer takes care of both
+`SKILL.md` and `references/`, and writes to the on-disk path each agent expects.
+
+```bash
+git clone https://github.com/mariadb-JagsR/mariadb-cloud-skill.git
+cd mariadb-cloud-skill
+
+# install for every supported agent (Claude + Cursor/Codex/Windsurf/Devin/...)
+scripts/install.sh
+
+# or target a subset:
+scripts/install.sh claude       # ~/.claude/skills/mariadb-cloud
+scripts/install.sh agents       # ~/.agents/skills/mariadb-cloud
+```
+
+Restart Claude Desktop after installing for `claude` — the skill appears under
+**Customize → Skills**. Claude Code, Cursor, Codex, Windsurf, and Devin pick the skill up
+on the next session without a restart.
+
+### Which path does each tool read?
+
+| Tool                            | Skill root                     | Notes                                    |
+| ------------------------------- | ------------------------------ | ---------------------------------------- |
+| Claude Desktop / Claude Code    | `~/.claude/skills/`            | Global; restart Claude Desktop.          |
+| Cursor, Codex, Windsurf, Devin, Cline, Gemini CLI, Warp, Amp | `~/.agents/skills/` (home) or `<project>/.agents/skills/` (project) | Project path wins when set. |
+
+`scripts/install.sh` writes to `~/.claude/skills/` and `~/.agents/skills/` respectively; use
+`CLAUDE_SKILLS_DIR` / `AGENTS_SKILLS_DIR` env vars to override, or point them at a project
+`.agents/skills/` directory to install locally.
+
+### Alternative: `npx skills add` (CLI)
+
+#### Cursor, Codex, Amp, Cline, Gemini CLI, Warp, and others
 
 ```bash
 npx skills add mariadb-JagsR/mariadb-cloud-skill
@@ -78,7 +113,7 @@ git clone https://github.com/mariadb-JagsR/mariadb-cloud-skill.git /tmp/mariadb-
 cp -r /tmp/mariadb-cloud-skill/references ~/.agents/skills/mariadb-cloud/
 ```
 
-### Claude Code / Claude Desktop
+#### Claude Code / Claude Desktop
 
 Claude uses `~/.claude/skills/` rather than the standard `~/.agents/skills/` path, so a
 manual install is needed:
@@ -93,6 +128,30 @@ Then restart Claude Desktop — the skill appears under **Customize → Skills**
 
 For the best results, pair it with the community engine skills:
 `npx skills add mariadb/skills`.
+
+This skill is the **cloud overlay**; it defers to the community MariaDB skills for
+engine-level questions (SQL, vectors, query optimization, replication mechanics,
+migration). Installing them is not required — the skill works standalone — but if you
+also want the engine layer, install them separately when you need them.
+
+### Non-interactive install (for scripting)
+
+The `skills` CLI opens an interactive picker by default. To install headlessly (CI,
+Dockerfile, devcontainer, dotfiles bootstrap, corporate onboarding scripts), pass
+`--skill`, one or more `--agent`, and `-y`:
+
+```bash
+# every skill for every detected agent (simplest, no prompts):
+npx -y skills add mariadb-JagsR/mariadb-cloud-skill --all
+
+# target a specific set of agents (repeat --agent as needed):
+npx -y skills add mariadb-JagsR/mariadb-cloud-skill \
+  --skill '*' --agent <agent-name> [--agent <agent-name> ...] -y
+```
+
+`--agent` values are the identifiers exposed by the upstream `skills` CLI —
+e.g. `claude-code`, `codex`, `cursor`, `windsurf`, `devin`, `warp`, `cline`,
+`gemini-cli`, `amp`. Run `npx skills add --help` to see the current list.
 
 ## Usage
 
@@ -118,6 +177,8 @@ references/
   serverless.md               # serverless architecture, scale-to-zero, dynamic regions
   connection.md               # TLS, fqdn, ports, allowlist, managed MaxScale
   mcp-server.md               # skysql-mcp tools + SkyAI agents; vs community mariadb-mcp
+scripts/
+  install.sh                  # copy SKILL.md + references/ into ~/.claude and/or ~/.agents
 ```
 
 `SKILL.md` is always loaded; the agent reads only the `references/` file that matches the task.
